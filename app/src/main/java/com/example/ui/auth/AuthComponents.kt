@@ -99,6 +99,17 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val AUTH_TAG = "AudioBrainAuth"
 
+private fun resolveDefaultWebClientId(context: Context): String? = try {
+    val resId = context.resources.getIdentifier(
+        "default_web_client_id",
+        "string",
+        context.packageName
+    )
+    if (resId != 0) context.getString(resId).takeIf { it.isNotBlank() } else null
+} catch (_: Exception) {
+    null
+}
+
 fun Context.findActivity(): Activity? {
     var currentContext: Context? = this
     while (currentContext is ContextWrapper) {
@@ -129,11 +140,7 @@ fun attemptAutoSignIn(
         onAuthSuccess(existingUser)
         return
     }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id).takeIf { it.isNotBlank() }
-    } catch (_: Exception) {
-        null
-    }
+    val clientId = resolveDefaultWebClientId(context)
     if (clientId == null) {
         onUnauthenticated()
         return
@@ -196,11 +203,7 @@ fun onGoogleSignInClicked(
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {}
 ) {
-    val clientId = try {
-        context.getString(R.string.default_web_client_id).takeIf { it.isNotBlank() }
-    } catch (_: Exception) {
-        null
-    }
+    val clientId = resolveDefaultWebClientId(context)
     if (clientId == null) {
         onAuthError(context.getString(R.string.auth_error_missing_client_id))
         return

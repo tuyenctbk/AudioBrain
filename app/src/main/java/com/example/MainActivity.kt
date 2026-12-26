@@ -58,7 +58,6 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -321,8 +320,7 @@ private fun AuthenticatedAudioBrainNav(
                         val app = checkNotNull(this[APPLICATION_KEY]) {
                             "APPLICATION_KEY missing from CreationExtras"
                         }
-                        val databaseId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(databaseId)
+                        val db = VoiceNotesRepository.resolveFirestore(app)
                         JournalViewModel(
                             appContext = app,
                             repository = VoiceNotesRepository(db, appContext = app.applicationContext),
@@ -381,8 +379,7 @@ private fun AuthenticatedAudioBrainNav(
                         val app = checkNotNull(this[APPLICATION_KEY]) {
                             "APPLICATION_KEY missing from CreationExtras"
                         }
-                        val databaseId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(databaseId)
+                        val db = VoiceNotesRepository.resolveFirestore(app)
                         JournalViewModel(
                             appContext = app,
                             repository = VoiceNotesRepository(db, appContext = app.applicationContext),
@@ -421,8 +418,7 @@ private fun AuthenticatedAudioBrainNav(
                         val app = checkNotNull(this[APPLICATION_KEY]) {
                             "APPLICATION_KEY missing from CreationExtras"
                         }
-                        val databaseId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(databaseId)
+                        val db = VoiceNotesRepository.resolveFirestore(app)
                         NoteDetailViewModel(
                             appContext = app,
                             repository = VoiceNotesRepository(db, appContext = app.applicationContext),
@@ -508,8 +504,7 @@ private fun AuthenticatedAudioBrainNav(
                         val app = checkNotNull(this[APPLICATION_KEY]) {
                             "APPLICATION_KEY missing from CreationExtras"
                         }
-                        val databaseId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(databaseId)
+                        val db = VoiceNotesRepository.resolveFirestore(app)
                         TranscriptReviewViewModel(
                             appContext = app,
                             repository = VoiceNotesRepository(db, appContext = app.applicationContext),

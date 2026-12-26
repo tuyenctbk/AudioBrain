@@ -39,14 +39,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 class VoiceNotesRepository(
-    private val db: FirebaseFirestore,
+    private val db: FirebaseFirestore? = null,
     private val auth: FirebaseAuth = Firebase.auth,
     private val appContext: Context? = null
 ) {
     constructor(context: Context) : this(
-        db = FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        ),
+        db = resolveFirestore(context.applicationContext),
         appContext = context.applicationContext
     )
 
@@ -54,26 +52,27 @@ class VoiceNotesRepository(
         return auth.currentUser?.uid ?: GUEST_USER_ID
     }
 
-    private fun notesCollection(userId: String) =
-        db.collection("users").document(userId).collection("notes")
+    private fun notesCollection(firestore: FirebaseFirestore, userId: String) =
+        firestore.collection("users").document(userId).collection("notes")
 
-    private fun messagesCollection(userId: String, noteId: String) =
-        notesCollection(userId).document(noteId).collection("messages")
+    private fun messagesCollection(firestore: FirebaseFirestore, userId: String, noteId: String) =
+        notesCollection(firestore, userId).document(noteId).collection("messages")
 
-    private fun settingsCollection(userId: String) =
-        db.collection("users").document(userId).collection("settings")
+    private fun settingsCollection(firestore: FirebaseFirestore, userId: String) =
+        firestore.collection("users").document(userId).collection("settings")
 
-    private fun factCheckHistoryCollection(userId: String) =
-        db.collection("users").document(userId).collection("fact_check_history")
+    private fun factCheckHistoryCollection(firestore: FirebaseFirestore, userId: String) =
+        firestore.collection("users").document(userId).collection("fact_check_history")
 
     fun observeNotes(userId: String): Flow<List<VoiceNote>> = flow {
-        if (userId == GUEST_USER_ID) {
+        val firestore = db
+        if (firestore == null || userId == GUEST_USER_ID) {
             emitAll(guestNotesFlow)
             return@flow
         }
         val path = "users/$userId/notes"
         emitAll(
-            notesCollection(userId)
+            notesCollection(firestore, userId)
                 .snapshots()
                 .map { snapshot ->
                     snapshot.documents.mapNotNull { doc ->
@@ -106,13 +105,14 @@ class VoiceNotesRepository(
             emit(emptyList())
             return@flow
         }
-        if (userId == GUEST_USER_ID) {
+        val firestore = db
+        if (firestore == null || userId == GUEST_USER_ID) {
             emitAll(guestNotesFlow.map { notes -> notes.filter { it.tags.contains(normalizedTag) } })
             return@flow
         }
         val path = "users/$userId/notes"
         emitAll(
-            notesCollection(userId)
+            notesCollection(firestore, userId)
                 .whereArrayContains("tags", normalizedTag)
                 .snapshots()
                 .map { snapshot ->
@@ -141,11 +141,12 @@ class VoiceNotesRepository(
     }
 
     fun observeNote(userId: String, noteId: String): Flow<VoiceNote?> = flow {
-        if (userId == GUEST_USER_ID) {
+        val firestore = db
+        if (firestore == null || userId == GUEST_USER_ID) {
             emitAll(guestNotesFlow.map { notes -> notes.firstOrNull { it.id == noteId } })
             return@flow
         }
-        val docRef = notesCollection(userId).document(noteId)
+        val docRef = notesCollection(firestore, userId).document(noteId)
         emitAll(
             docRef.snapshots()
                 .map { snapshot ->
@@ -173,14 +174,15 @@ class VoiceNotesRepository(
     }
 
     fun observeMessages(userId: String, noteId: String): Flow<List<ChatMessage>> = flow {
-        if (userId == GUEST_USER_ID) {
+        val firestore = db
+        if (firestore == null || userId == GUEST_USER_ID) {
             val flow = guestMessagesMap.getOrPut(noteId) { MutableStateFlow(emptyList()) }
             emitAll(flow)
             return@flow
         }
         val path = "users/$userId/notes/$noteId/messages"
         emitAll(
-            messagesCollection(userId, noteId)
+            messagesCollection(firestore, userId, noteId)
                 .orderBy("createdAt", Query.Direction.ASCENDING)
                 .snapshots()
                 .map { snapshot ->
@@ -211,10 +213,11 @@ class VoiceNotesRepository(
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             return Result.success(guestNotesFlow.value.firstOrNull { it.id == noteId })
         }
-        val docRef = notesCollection(uid).document(noteId)
+        val docRef = notesCollection(firestore, uid).document(noteId)
         return try {
             val snapshot = docRef.get().await()
             val note = if (snapshot.exists()) {
@@ -259,7 +262,8 @@ class VoiceNotesRepository(
             return Result.failure(e)
         }
         val fallbackTitle = appContext?.getString(R.string.fallback_untitled_voice_note) ?: "Untitled Voice Note"
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             val localId = "local_note_${System.currentTimeMillis()}"
             val newNote = VoiceNote(
                 id = localId,
@@ -288,7 +292,7 @@ class VoiceNotesRepository(
             guestNotesFlow.value = listOf(newNote) + guestNotesFlow.value
             return Result.success(localId)
         }
-        val docRef = notesCollection(uid).document()
+        val docRef = notesCollection(firestore, uid).document()
         val payload = mapOf(
             "userId" to uid,
             "title" to title.trim().ifBlank { fallbackTitle }.take(200),
@@ -333,7 +337,8 @@ class VoiceNotesRepository(
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             guestNotesFlow.value = guestNotesFlow.value.map {
                 if (it.id == noteId) {
                     it.copy(
@@ -345,7 +350,7 @@ class VoiceNotesRepository(
             }
             return Result.success(Unit)
         }
-        val docRef = notesCollection(uid).document(noteId)
+        val docRef = notesCollection(firestore, uid).document(noteId)
         val payload = mapOf(
             "completedActionIndices" to completedActionIndices.distinct().take(30),
             "pinned" to pinned,
@@ -380,7 +385,8 @@ class VoiceNotesRepository(
             return Result.failure(e)
         }
         val fallbackTitle = appContext?.getString(R.string.fallback_untitled_voice_note) ?: "Untitled Voice Note"
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             guestNotesFlow.value = guestNotesFlow.value.map {
                 if (it.id == noteId) {
                     it.copy(
@@ -399,7 +405,7 @@ class VoiceNotesRepository(
             }
             return Result.success(Unit)
         }
-        val docRef = notesCollection(uid).document(noteId)
+        val docRef = notesCollection(firestore, uid).document(noteId)
         val payload = buildMap<String, Any> {
             put("title", title.trim().ifBlank { fallbackTitle }.take(200))
             put("summary", summary.trim().take(4000))
@@ -436,7 +442,8 @@ class VoiceNotesRepository(
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             guestNotesFlow.value = guestNotesFlow.value.map {
                 if (it.id == noteId) {
                     it.copy(
@@ -447,7 +454,7 @@ class VoiceNotesRepository(
             }
             return Result.success(Unit)
         }
-        val docRef = notesCollection(uid).document(noteId)
+        val docRef = notesCollection(firestore, uid).document(noteId)
         val payload = mapOf(
             "tags" to NoteTagHelper.normalizeTags(tags),
             "updatedAt" to FieldValue.serverTimestamp()
@@ -477,7 +484,8 @@ class VoiceNotesRepository(
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             guestNotesFlow.value = guestNotesFlow.value.map {
                 if (it.id == noteId) {
                     it.copy(
@@ -493,7 +501,7 @@ class VoiceNotesRepository(
             }
             return Result.success(Unit)
         }
-        val docRef = notesCollection(uid).document(noteId)
+        val docRef = notesCollection(firestore, uid).document(noteId)
         val payload = mapOf(
             "factCheckSummary" to factCheckSummary.trim().take(20000),
             "factCheckStatus" to factCheckStatus.value,
@@ -523,7 +531,8 @@ class VoiceNotesRepository(
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             guestNotesFlow.value = guestNotesFlow.value.map {
                 if (it.id == noteId) {
                     it.copy(
@@ -534,7 +543,7 @@ class VoiceNotesRepository(
             }
             return Result.success(Unit)
         }
-        val docRef = notesCollection(uid).document(noteId)
+        val docRef = notesCollection(firestore, uid).document(noteId)
         val payload = mapOf(
             "flashcards" to flashcards.take(20).map { it.toMap() },
             "updatedAt" to FieldValue.serverTimestamp()
@@ -560,7 +569,8 @@ class VoiceNotesRepository(
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             guestNotesFlow.value = guestNotesFlow.value.map {
                 if (it.id == noteId) {
                     it.copy(
@@ -572,7 +582,7 @@ class VoiceNotesRepository(
             }
             return Result.success(Unit)
         }
-        val docRef = notesCollection(uid).document(noteId)
+        val docRef = notesCollection(firestore, uid).document(noteId)
         val payload = mapOf(
             "summary" to summary.trim().take(4000),
             "detectedTone" to detectedTone.value,
@@ -595,17 +605,18 @@ class VoiceNotesRepository(
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             guestNotesFlow.value = guestNotesFlow.value.filterNot { it.id == noteId }
             guestMessagesMap.remove(noteId)
             return Result.success(Unit)
         }
-        val noteRef = notesCollection(uid).document(noteId)
+        val noteRef = notesCollection(firestore, uid).document(noteId)
         return try {
-            val messagesSnap = messagesCollection(uid, noteId).get().await()
+            val messagesSnap = messagesCollection(firestore, uid, noteId).get().await()
             val allRefs = messagesSnap.documents.map { it.reference } + noteRef
             for (chunk in allRefs.chunked(450)) {
-                val batch = db.batch()
+                val batch = firestore.batch()
                 for (ref in chunk) {
                     batch.delete(ref)
                 }
@@ -632,7 +643,8 @@ class VoiceNotesRepository(
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             val msgId = "guest_msg_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
             val msg = ChatMessage(
                 id = msgId,
@@ -647,7 +659,7 @@ class VoiceNotesRepository(
             flow.value = flow.value + msg
             return Result.success(msgId)
         }
-        val msgRef = messagesCollection(uid, noteId).document()
+        val msgRef = messagesCollection(firestore, uid, noteId).document()
         val payload = mapOf(
             "userId" to uid,
             "role" to role,
@@ -668,11 +680,12 @@ class VoiceNotesRepository(
     }
 
     fun observeUserPreferences(userId: String): Flow<UserPreferences> = flow {
-        if (userId == GUEST_USER_ID) {
+        val firestore = db
+        if (firestore == null || userId == GUEST_USER_ID) {
             emitAll(guestPreferencesFlow)
             return@flow
         }
-        val docRef = settingsCollection(userId).document(PREFS_DOC_ID)
+        val docRef = settingsCollection(firestore, userId).document(PREFS_DOC_ID)
         emitAll(
             docRef.snapshots()
                 .map { snapshot ->
@@ -711,7 +724,8 @@ class VoiceNotesRepository(
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             val current = guestPreferencesFlow.value
             val resolvedContextual = contextualSummarization ?: current.contextualSummarization
             guestPreferencesFlow.value = current.copy(
@@ -721,7 +735,7 @@ class VoiceNotesRepository(
             )
             return Result.success(Unit)
         }
-        val docRef = settingsCollection(uid).document(PREFS_DOC_ID)
+        val docRef = settingsCollection(firestore, uid).document(PREFS_DOC_ID)
         return try {
             val resolvedContextual = contextualSummarization ?: run {
                 val existingSnap = docRef.get().await()
@@ -756,7 +770,8 @@ class VoiceNotesRepository(
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             val current = guestPreferencesFlow.value
             val resolvedMode = structureMode ?: NoteStructureMode.fromValue(current.noteStructure)
             guestPreferencesFlow.value = current.copy(
@@ -766,7 +781,7 @@ class VoiceNotesRepository(
             )
             return Result.success(Unit)
         }
-        val docRef = settingsCollection(uid).document(PREFS_DOC_ID)
+        val docRef = settingsCollection(firestore, uid).document(PREFS_DOC_ID)
         return try {
             val resolvedMode = structureMode ?: run {
                 val existingSnap = docRef.get().await()
@@ -793,13 +808,14 @@ class VoiceNotesRepository(
     }
 
     fun observeFactCheckHistory(userId: String): Flow<List<FactCheckSearchItem>> = flow {
-        if (userId == GUEST_USER_ID) {
+        val firestore = db
+        if (firestore == null || userId == GUEST_USER_ID) {
             emitAll(guestFactCheckHistoryFlow)
             return@flow
         }
         val path = "users/$userId/fact_check_history"
         emitAll(
-            factCheckHistoryCollection(userId)
+            factCheckHistoryCollection(firestore, userId)
                 .snapshots()
                 .map { snapshot ->
                     snapshot.documents.mapNotNull { doc ->
@@ -844,7 +860,8 @@ class VoiceNotesRepository(
             return Result.failure(e)
         }
 
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             val historyId = FactCheckHistoryHelper.generateHistoryId(cleanQuery)
             val existing = guestFactCheckHistoryFlow.value.firstOrNull { it.id == historyId }
             val count = (existing?.verificationCount ?: 0L) + 1L
@@ -868,13 +885,13 @@ class VoiceNotesRepository(
         }
 
         val historyId = FactCheckHistoryHelper.generateHistoryId(cleanQuery)
-        val docRef = factCheckHistoryCollection(uid).document(historyId)
+        val docRef = factCheckHistoryCollection(firestore, uid).document(historyId)
 
         return try {
             val resolvedTopic = topic?.trim()?.take(200)
                 ?: FactCheckHistoryHelper.cleanTopicLabel(cleanQuery)
 
-            db.runTransaction { transaction ->
+            firestore.runTransaction { transaction ->
                 val snapshot = transaction.get(docRef)
                 val existingCount = if (snapshot.exists()) {
                     snapshot.getLong("verificationCount") ?: 1L
@@ -916,11 +933,12 @@ class VoiceNotesRepository(
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        if (uid == GUEST_USER_ID || auth.currentUser == null) {
+        val firestore = db
+        if (firestore == null || uid == GUEST_USER_ID || auth.currentUser == null) {
             guestFactCheckHistoryFlow.value = guestFactCheckHistoryFlow.value.filterNot { it.id == historyId }
             return Result.success(Unit)
         }
-        val docRef = factCheckHistoryCollection(uid).document(historyId)
+        val docRef = factCheckHistoryCollection(firestore, uid).document(historyId)
         return try {
             docRef.delete().await()
             Result.success(Unit)
@@ -935,6 +953,12 @@ class VoiceNotesRepository(
     companion object {
         const val PREFS_DOC_ID = "preferences"
         const val GUEST_USER_ID = "guest_user"
+
+        fun resolveFirestore(context: Context): FirebaseFirestore? {
+            val databaseId = context.applicationContext.getString(R.string.firestore_database_id).trim()
+            if (databaseId.isBlank()) return null
+            return runCatching { FirebaseFirestore.getInstance(databaseId) }.getOrNull()
+        }
 
         val guestNotesFlow = MutableStateFlow<List<VoiceNote>>(emptyList())
         val guestFactCheckHistoryFlow = MutableStateFlow<List<FactCheckSearchItem>>(emptyList())
