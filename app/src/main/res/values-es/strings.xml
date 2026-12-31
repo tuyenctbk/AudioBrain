@@ -553,4 +553,16 @@
     <string name="tap_to_record">Toca el micrófono para grabar</string>
     <string name="err_note_not_found_reverify">No se encontró la nota original de este tema.</string>
     <string name="edit_draft_name_required_error">El nombre del borrador no puede estar vacío.</string>
+
+    <!-- Google Play In-App Updates -->
+    <string name="in_app_update_available_title">Actualización disponible</string>
+    <string name="in_app_update_available_desc">Hay una nueva versión disponible en Google Play.</string>
+    <string name="in_app_update_btn_update">Actualizar ahora</string>
+    <string name="in_app_update_downloading">Descargando actualización…</string>
+    <string name="in_app_update_downloading_progress">Descargando actualización (%1$d%%)…</string>
+    <string name="in_app_update_ready_title">Actualización lista para instalar</string>
+    <string name="in_app_update_ready_desc">Reinicia la aplicación para completar la actualización.</string>
+    <string name="in_app_update_btn_restart">Reiniciar</string>
+    <string name="in_app_update_btn_dismiss">Cerrar</string>
+    <string name="in_app_update_installing">Instalando actualización…</string>
 </resources>

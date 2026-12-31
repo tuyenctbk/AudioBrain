@@ -557,4 +557,16 @@
     <string name="tap_to_record">แตะไมโครโฟนเพื่อบันทึกเสียง</string>
     <string name="err_note_not_found_reverify">ไม่พบโน้ตต้นฉบับสำหรับหัวข้อนี้</string>
     <string name="edit_draft_name_required_error">ชื่อร่างบันทึกต้องไม่ว่างเปล่า</string>
+
+    <!-- Google Play In-App Updates -->
+    <string name="in_app_update_available_title">มีอัปเดตใหม่</string>
+    <string name="in_app_update_available_desc">เวอร์ชันใหม่พร้อมให้ดาวน์โหลดบน Google Play แล้ว</string>
+    <string name="in_app_update_btn_update">อัปเดตเลย</string>
+    <string name="in_app_update_downloading">กำลังดาวน์โหลดอัปเดต…</string>
+    <string name="in_app_update_downloading_progress">กำลังดาวน์โหลดอัปเดต (%1$d%%)…</string>
+    <string name="in_app_update_ready_title">อัปเดตพร้อมติดตั้งแล้ว</string>
+    <string name="in_app_update_ready_desc">รีสตาร์ทแอปเพื่อติดตั้งการอัปเดตให้เสร็จสมบูรณ์</string>
+    <string name="in_app_update_btn_restart">รีสตาร์ท</string>
+    <string name="in_app_update_btn_dismiss">ปิด</string>
+    <string name="in_app_update_installing">กำลังติดตั้งอัปเดต…</string>
 </resources>

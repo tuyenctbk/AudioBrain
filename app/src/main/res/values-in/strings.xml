@@ -553,4 +553,16 @@
     <string name="tap_to_record">Ketuk mikrofon untuk merekam</string>
     <string name="err_note_not_found_reverify">Catatan asli untuk topik ini tidak ditemukan.</string>
     <string name="edit_draft_name_required_error">Nama draf tidak boleh kosong.</string>
+
+    <!-- Google Play In-App Updates -->
+    <string name="in_app_update_available_title">Pembaruan Tersedia</string>
+    <string name="in_app_update_available_desc">Versi terbaru sudah tersedia di Google Play.</string>
+    <string name="in_app_update_btn_update">Perbarui Sekarang</string>
+    <string name="in_app_update_downloading">Mengunduh pembaruan…</string>
+    <string name="in_app_update_downloading_progress">Mengunduh pembaruan (%1$d%%)…</string>
+    <string name="in_app_update_ready_title">Pembaruan Siap Dipasang</string>
+    <string name="in_app_update_ready_desc">Mulai ulang aplikasi untuk menyelesaikan pembaruan.</string>
+    <string name="in_app_update_btn_restart">Mulai Ulang</string>
+    <string name="in_app_update_btn_dismiss">Tutup</string>
+    <string name="in_app_update_installing">Memasang pembaruan…</string>
 </resources>

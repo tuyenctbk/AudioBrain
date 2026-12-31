@@ -1,5 +1,12 @@
 package com.example
 
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import com.example.update.InAppUpdateController
+import com.example.update.InAppUpdateHost
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -75,10 +82,22 @@ sealed interface ExternalLaunchCommand {
 }
 
 class MainActivity : ComponentActivity() {
+    private lateinit var inAppUpdateController: InAppUpdateController
+
+    private val inAppUpdateLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        inAppUpdateController.handleActivityResult(result.resultCode)
+    }
+
     private val externalCommandFlow = MutableStateFlow<ExternalLaunchCommand?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        inAppUpdateController = InAppUpdateController(this).also {
+            it.attach(inAppUpdateLauncher)
+        }
+        inAppUpdateController.checkForUpdates(manual = false, autoLaunchFlow = true)
         enableEdgeToEdge()
 
         // Must execute before setContent, ViewModels, or any Firebase operations
@@ -86,12 +105,16 @@ class MainActivity : ComponentActivity() {
         handleIncomingIntent(intent)
 
         setContent {
+            InAppUpdateHost(controller = inAppUpdateController) {
+
             AudioBrainTheme {
                 val externalCommand by externalCommandFlow.collectAsStateWithLifecycle()
                 AudioBrainRoot(
                     externalCommand = externalCommand,
                     onConsumeExternalCommand = { externalCommandFlow.value = null }
                 )
+            }
+        
             }
         }
     }
@@ -124,6 +147,26 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (::inAppUpdateController.isInitialized) inAppUpdateController.onStart()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::inAppUpdateController.isInitialized) inAppUpdateController.resumeStalledUpdateIfNeeded()
+    }
+
+    override fun onStop() {
+        if (::inAppUpdateController.isInitialized) inAppUpdateController.onStop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (::inAppUpdateController.isInitialized) inAppUpdateController.onDestroy()
+        super.onDestroy()
     }
 }
 
